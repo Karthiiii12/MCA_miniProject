@@ -27,32 +27,89 @@ export default function Login() {
   const [registerError, setRegisterError] = useState('');
   const [registerLoading, setRegisterLoading] = useState(false);
 
+  // Forgot password state
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotMessage, setForgotMessage] = useState('');
+  const [forgotError, setForgotError] = useState('');
+  const [showForgotModal, setShowForgotModal] = useState(false);
+
   // Backend base URL
   const BASE_URL = 'http://localhost:5000/api';
+
+  // Forgot password handler
+  const handleForgotPassword = async () => {
+    if (!forgotEmail) {
+      setForgotError('Please enter your email address');
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotError('');
+    setForgotMessage('');
+
+    try {
+      const response = await axios.post(`${BASE_URL}/forgot-password`, {
+        email: forgotEmail
+      });
+
+      if (response.data.success) {
+        setForgotMessage('Password reset email sent! Check your inbox.');
+        setForgotEmail('');
+        setTimeout(() => {
+          setShowForgotModal(false);
+          setForgotMessage('');
+        }, 3000);
+      }
+    } catch (error) {
+      console.error('Forgot password error:', error);
+      setForgotError(error.response?.data?.message || 'Error sending reset email. Please try again.');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
 
   // Login handler
   const login = async () => {
     setLoginError('');
     setLoginLoading(true);
     try {
-      const response = await axios.post(`${BASE_URL}/login`, {
-        email: loginEmail,
-        password: loginPassword,
-        role: loginRole, // if your backend expects role, else remove
-      });
+      let response;
+      
+      if (loginRole === 'admin') {
+        // Handle admin login
+        response = await axios.post(`${BASE_URL}/admin/login`, {
+          email: loginEmail,
+          password: loginPassword,
+        });
+      } else {
+        // Handle faculty login
+        response = await axios.post(`${BASE_URL}/login`, {
+          email: loginEmail,
+          password: loginPassword,
+          role: loginRole,
+        });
+      }
 
       // Save token and user data to localStorage
       localStorage.setItem('token', response.data.token);
-      // Merge any locally saved avatar for this email
-      const avatarKey = response?.data?.user?.email ? `userAvatar:${response.data.user.email}` : null;
-      const localAvatar = avatarKey ? localStorage.getItem(avatarKey) : '';
-      const mergedUser = localAvatar ? { ...response.data.user, avatar: localAvatar } : response.data.user;
-      localStorage.setItem('userData', JSON.stringify(mergedUser));
+      
+      if (loginRole === 'admin') {
+        // For admin, save user data directly
+        localStorage.setItem('userData', JSON.stringify(response.data.user));
+      } else {
+        // For faculty, merge with any locally saved avatar
+        const avatarKey = response?.data?.user?.email ? `userAvatar:${response.data.user.email}` : null;
+        const localAvatar = avatarKey ? localStorage.getItem(avatarKey) : '';
+        const mergedUser = localAvatar ? { ...response.data.user, avatar: localAvatar } : response.data.user;
+        localStorage.setItem('userData', JSON.stringify(mergedUser));
+      }
 
-      // Toast + delayed redirect
-      setToast('Welcome back! Redirecting to dashboard...');
+      // Toast + delayed redirect based on role
+      const redirectPath = loginRole === 'admin' ? '/admin-dashboard' : '/dashboard';
+      setToast(`Welcome back! Redirecting to ${loginRole} dashboard...`);
       setTimeout(() => {
-        window.location.href = '/dashboard';
+        window.location.href = redirectPath;
       }, 900);
     } catch (error) {
       setLoginError(
@@ -124,11 +181,21 @@ export default function Login() {
       </button>
       <div className="glass-panel running-light reveal-hover rounded-2xl shadow-2xl p-8 w-full max-w-md transform transition duration-300 ease-out hover:scale-105">
         <div className="text-center mb-8">
-          <div className="w-20 h-20 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
-            {/* Replace with your icon or SVG */}
-            <i className="fas fa-building text-3xl text-white"></i>
+          <div className="w-20 h-20 mx-auto mb-4 shadow-lg">
+            <img 
+              src="/src/assets/reservaa-logo.svg" 
+              alt="Reservaa Logo" 
+              className="w-full h-full object-contain"
+              onError={(e) => {
+                e.target.style.display = 'none';
+                e.target.nextSibling.style.display = 'flex';
+              }}
+            />
+            <div className="w-full h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full flex items-center justify-center hidden">
+              <i className="fas fa-building text-3xl text-white"></i>
+            </div>
           </div>
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Reserva</h1>
+          <h1 className="text-3xl font-bold text-gray-800 dark:text-white">Reservaa</h1>
           <p className="text-gray-600 dark:text-gray-300 mt-2">Smart Hall Booking System</p>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
             Adi Shankara Institute of Engineering and Technology
@@ -148,7 +215,7 @@ export default function Login() {
                 type="email"
                 id="login-email"
                 className="w-full px-4 py-3 border border-gray-300 dark:border-white/10 dark:bg-transparent dark:text-gray-100 dark:placeholder-gray-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition duration-200"
-                placeholder="faculty@adishankara.ac.in"
+                placeholder={loginRole === 'admin' ? 'admin@adishankara.ac.in' : 'faculty@adishankara.ac.in'}
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
               />
@@ -193,16 +260,25 @@ export default function Login() {
               <p className="text-red-400 text-sm font-medium">{loginError}</p>
             )}
 
+          
+
             <button
               onClick={login}
               className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-4 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-700 transition duration-200 shadow-md"
               type="button"
               disabled={loginLoading}
             >
-              {loginLoading ? 'Signing In...' : 'Sign In to Reserva'}
+              {loginLoading ? 'Signing In...' : `Sign In as ${loginRole === 'admin' ? 'Administrator' : 'Faculty Member'}`}
             </button>
 
-            <div className="text-center">
+            <div className="text-center space-y-2">
+              <button
+                onClick={() => setShowForgotModal(true)}
+                className="text-yellow-400 hover:text-yellow-300 text-sm font-medium transition duration-200 block w-full"
+                type="button"
+              >
+                Forgot Password?
+              </button>
               <button
                 onClick={() => setIsLogin(false)}
                 className="text-blue-400 hover:text-blue-300 text-sm font-medium transition duration-200"
@@ -340,6 +416,90 @@ export default function Login() {
           </div>
         )}
       </div>
+
+      {/* Forgot Password Modal */}
+      {showForgotModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="glass-panel rounded-lg max-w-md w-full">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-semibold text-white">Forgot Password</h3>
+                <button 
+                  onClick={() => {
+                    setShowForgotModal(false);
+                    setForgotEmail('');
+                    setForgotError('');
+                    setForgotMessage('');
+                  }} 
+                  className="text-gray-300 hover:text-white" 
+                  type="button"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+              
+              <div className="space-y-4">
+                <p className="text-gray-300 text-sm">
+                  Enter your email address and we'll send you a link to reset your password.
+                </p>
+                
+                <div>
+                  <label className="block text-sm text-gray-300 mb-1">Email Address</label>
+                  <input 
+                    type="email"
+                    value={forgotEmail} 
+                    onChange={e => setForgotEmail(e.target.value)} 
+                    className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500" 
+                    placeholder="Enter your email address"
+                  />
+                </div>
+                
+                {forgotMessage && (
+                  <div className="bg-green-500/15 border border-green-400/30 text-green-300 px-4 py-3 rounded-lg">
+                    {forgotMessage}
+                  </div>
+                )}
+                
+                {forgotError && (
+                  <div className="bg-red-500/15 border border-red-400/30 text-red-300 px-4 py-3 rounded-lg">
+                    {forgotError}
+                  </div>
+                )}
+              </div>
+              
+              <div className="mt-6 flex justify-end space-x-3">
+                <button 
+                  onClick={() => {
+                    setShowForgotModal(false);
+                    setForgotEmail('');
+                    setForgotError('');
+                    setForgotMessage('');
+                  }} 
+                  className="px-4 py-2 border border-white/20 rounded-lg text-white hover:bg-white/10" 
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={handleForgotPassword} 
+                  disabled={forgotLoading}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed" 
+                  type="button"
+                >
+                  {forgotLoading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Sending...
+                    </>
+                  ) : (
+                    'Send Reset Email'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toast && (
         <div className="toast">

@@ -2,15 +2,24 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/login';
 import Dashboard from './pages/Dashboard';
+import AdminDashboard from './pages/AdminDashboard';
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Check if user is authenticated on app load
     const token = localStorage.getItem('token');
+    const userData = localStorage.getItem('userData');
     setIsAuthenticated(!!token);
+    
+    if (userData) {
+      const user = JSON.parse(userData);
+      setIsAdmin(user.isAdmin || user.role === 'admin');
+    }
+    
     setLoading(false);
   }, []);
 
@@ -31,11 +40,15 @@ function App() {
       <Routes>
         <Route
           path="/"
-          element={isAuthenticated ? <Navigate to="/dashboard" /> : <Login />}
+          element={isAuthenticated ? (isAdmin ? <Navigate to="/admin-dashboard" /> : <Navigate to="/dashboard" />) : <Login />}
         />
         <Route
           path="/dashboard"
-          element={isAuthenticated ? <Dashboard /> : <Navigate to="/" />}
+          element={isAuthenticated && !isAdmin ? <Dashboard /> : <Navigate to="/" />}
+        />
+        <Route
+          path="/admin-dashboard"
+          element={isAuthenticated && isAdmin ? <AdminDashboard /> : <Navigate to="/" />}
         />
       </Routes>
     </Router>

@@ -22,29 +22,58 @@
   import React, { useState, useEffect } from 'react';
   import axios from 'axios';
   import HallDetails from '../hall-details/HallDetails';
-  import hallsData from '../hall-details/halls.json';
 
   // Booking Form Component
-  const BookingForm = ({ userData, onBookingSuccess }) => {
+  const BookingForm = ({ userData, onBookingSuccess, selectedHall }) => {
     const [formData, setFormData] = useState({
       hallName: '',
       hallCapacity: '',
       bookingDate: '',
       startTime: '',
       endTime: '',
-      purpose: ''
+      purpose: '',
+      department: '',
+      additionalRequirements: '',
+      acPreference: ''
     });
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [confirmedBooking, setConfirmedBooking] = useState(null);
+    const [halls, setHalls] = useState([]);
+    const [hallsLoading, setHallsLoading] = useState(true);
 
-    const halls = hallsData.halls.map(hall => ({
-      name: hall.name,
-      capacity: hall.capacity,
-      id: hall.id,
-      type: hall.type
-    }));
+    useEffect(() => {
+      fetchHalls();
+    }, []);
+
+    useEffect(() => {
+      if (selectedHall) {
+        setFormData(prev => ({
+          ...prev,
+          hallName: selectedHall.name,
+          hallCapacity: selectedHall.capacity.toString()
+        }));
+      }
+    }, [selectedHall]);
+
+    const fetchHalls = async () => {
+      try {
+        setHallsLoading(true);
+        const response = await axios.get('http://localhost:5000/api/halls');
+        setHalls(response.data.halls.map(hall => ({
+          name: hall.name,
+          capacity: hall.capacity,
+          id: hall._id,
+          type: hall.type
+        })));
+      } catch (error) {
+        console.error('Error fetching halls:', error);
+        setError('Failed to load halls');
+      } finally {
+        setHallsLoading(false);
+      }
+    };
 
     const handleChange = (e) => {
       const { name, value } = e.target;
@@ -83,7 +112,10 @@
           bookingDate: '',
           startTime: '',
           endTime: '',
-          purpose: ''
+          purpose: '',
+          department: '',
+          additionalRequirements: '',
+          acPreference: ''
         });
 
         // Show WorkshopForm after booking
@@ -113,14 +145,25 @@
                   <label className="block text-sm font-medium text-gray-200 mb-2">
                     Select Hall *
                   </label>
+                  {selectedHall && (
+                    <div className="mb-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
+                      <p className="text-green-300 text-sm">
+                        <i className="fas fa-check-circle mr-2"></i>
+                        Pre-selected: {selectedHall.name} ({selectedHall.type})
+                      </p>
+                    </div>
+                  )}
                   <select
                     name="hallName"
                     value={formData.hallName}
                     onChange={handleChange}
                     required
-                    className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 placeholder-gray-400 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                    disabled={hallsLoading}
+                    className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 placeholder-gray-400 rounded-lg focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50"
                   >
-                    <option value="">Choose a hall</option>
+                    <option value="">
+                      {hallsLoading ? 'Loading halls...' : 'Choose a hall'}
+                    </option>
                     {halls.map((hall, index) => (
                       <option key={index} value={hall.name}>
                         {hall.name} - {hall.type} ({hall.capacity} seats)
@@ -192,6 +235,80 @@
                 />
               </div>
 
+              {/* Department Selection */}
+              <div>
+                <label className="block text-sm font-medium text-gray-200 mb-2">
+                  Department *
+                </label>
+                <select
+                  name="department"
+                  value={formData.department}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                >
+                  <option value="">Select Department</option>
+                  <option value="MBA">MBA</option>
+                  <option value="MCA">MCA</option>
+                  <option value="CSE">CSE</option>
+                  <option value="ECE">ECE</option>
+                  <option value="EEE">EEE</option>
+                  <option value="EBE">EBE</option>
+                  <option value="ME">ME</option>
+                  <option value="CE">CE</option>
+                  <option value="AI">AI</option>
+                  <option value="RA">RA</option>
+                </select>
+              </div>
+
+              {/* AC Preference */}
+              <div>
+                <label className="block text-sm font-medium text-gray-200 mb-2">
+                  AC Preference *
+                </label>
+                <div className="flex space-x-4">
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="acPreference"
+                      value="AC"
+                      checked={formData.acPreference === 'AC'}
+                      onChange={handleChange}
+                      required
+                      className="mr-2 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-gray-200">AC</span>
+                  </label>
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="acPreference"
+                      value="Non-AC"
+                      checked={formData.acPreference === 'Non-AC'}
+                      onChange={handleChange}
+                      required
+                      className="mr-2 text-blue-600 focus:ring-blue-500"
+                    />
+                    <span className="text-gray-200">Non-AC</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Additional Requirements */}
+              <div>
+                <label className="block text-sm font-medium text-gray-200 mb-2">
+                  Additional Requirements
+                </label>
+                <textarea
+                  name="additionalRequirements"
+                  value={formData.additionalRequirements}
+                  onChange={handleChange}
+                  rows={3}
+                  placeholder="Any special requirements or additional information..."
+                  className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 placeholder-gray-400 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
               {/* Messages */}
               {message && (
                 <div className="bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 px-4 py-3 rounded-lg">
@@ -246,6 +363,7 @@
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [cancellingId, setCancellingId] = useState(null);
 
     useEffect(() => {
       fetchBookings();
@@ -254,17 +372,66 @@
     const fetchBookings = async () => {
       try {
         const token = localStorage.getItem('token');
+        if (!token) {
+          setError('No authentication token found. Please log in again.');
+          setLoading(false);
+          return;
+        }
+        
         const response = await axios.get('http://localhost:5000/api/bookings', {
           headers: {
             'Authorization': `Bearer ${token}`
           }
         });
-        setBookings(response.data.bookings);
+        
+        if (response.data && response.data.bookings) {
+          setBookings(response.data.bookings);
+        } else {
+          setError('Invalid response format from server');
+        }
       } catch (error) {
-        setError('Error fetching bookings');
         console.error('Error fetching bookings:', error);
+        if (error.response) {
+          // Server responded with error status
+          setError(`Server error: ${error.response.data?.message || error.response.statusText}`);
+        } else if (error.request) {
+          // Request was made but no response received
+          setError('Network error: Unable to connect to server. Please check if the server is running.');
+        } else {
+          // Something else happened
+          setError(`Error: ${error.message}`);
+        }
       } finally {
         setLoading(false);
+      }
+    };
+
+    const cancelBooking = async (bookingId) => {
+      if (!window.confirm('Are you sure you want to cancel this booking? This action cannot be undone.')) {
+        return;
+      }
+
+      setCancellingId(bookingId);
+      try {
+        const token = localStorage.getItem('token');
+        const response = await axios.delete(`http://localhost:5000/api/bookings/${bookingId}`, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (response.data.success) {
+          // Remove the cancelled booking from the list
+          setBookings(prev => prev.filter(booking => booking._id !== bookingId));
+          alert('Booking cancelled successfully!');
+        } else {
+          alert('Failed to cancel booking. Please try again.');
+        }
+      } catch (error) {
+        console.error('Error cancelling booking:', error);
+        alert('Error cancelling booking. Please try again.');
+      } finally {
+        setCancellingId(null);
       }
     };
 
@@ -327,24 +494,82 @@
               <div className="space-y-4">
                 {bookings.map((booking) => (
                   <div key={booking._id} className="border border-white/10 rounded-lg p-4 hover:bg-white/5 transition duration-200">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-start justify-between">
                       <div className="flex-1">
-                        <h4 className="font-medium text-white">{booking.hallName}</h4>
-                        <p className="text-sm text-gray-300">
-                          {formatDate(booking.bookingDate)} • {booking.startTime} - {booking.endTime}
-                        </p>
-                        <p className="text-sm text-gray-200 mt-1">{booking.purpose}</p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          Capacity: {booking.hallCapacity} seats
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <span className={`px-3 py-1 text-sm rounded-full ${getStatusColor(booking.status)}`}>
-                          {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-                        </span>
-                        <p className="text-xs text-gray-400 mt-1">
-                          {new Date(booking.createdAt).toLocaleDateString()}
-                        </p>
+                        <div className="flex items-center justify-between mb-2">
+                          <h4 className="font-medium text-white text-lg">{booking.hallName}</h4>
+                          <span className={`px-3 py-1 text-sm rounded-full ${getStatusColor(booking.status)}`}>
+                            {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
+                          </span>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                          <div>
+                            <p className="text-sm text-gray-300">Date & Time</p>
+                            <p className="text-white font-medium">
+                              {formatDate(booking.bookingDate)} • {booking.startTime} - {booking.endTime}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-300">Department</p>
+                            <p className="text-white font-medium">{booking.department || 'Not specified'}</p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-300">AC Preference</p>
+                            <p className="text-white font-medium">{booking.acPreference || 'Not specified'}</p>
+                          </div>
+                          <div>
+                            <p className="text-sm text-gray-300">Capacity</p>
+                            <p className="text-white font-medium">{booking.hallCapacity} seats</p>
+                          </div>
+                        </div>
+                        
+                        <div className="mb-3">
+                          <p className="text-sm text-gray-300">Purpose</p>
+                          <p className="text-white">{booking.purpose}</p>
+                        </div>
+                        
+                        {booking.additionalRequirements && (
+                          <div className="mb-3">
+                            <p className="text-sm text-gray-300">Additional Requirements</p>
+                            <p className="text-white">{booking.additionalRequirements}</p>
+                          </div>
+                        )}
+                        
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center text-xs text-gray-400">
+                            <i className="fas fa-clock mr-1"></i>
+                            <span>Created: {new Date(booking.createdAt).toLocaleDateString()}</span>
+                            {booking.bookingCode && (
+                              <>
+                                <span className="mx-2">•</span>
+                                <i className="fas fa-tag mr-1"></i>
+                                <span>Code: {booking.bookingCode}</span>
+                              </>
+                            )}
+                          </div>
+                          
+                          {/* Cancel Button */}
+                          {booking.status === 'approved' && (
+                            <button
+                              onClick={() => cancelBooking(booking._id)}
+                              disabled={cancellingId === booking._id}
+                              className="px-3 py-1 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              {cancellingId === booking._id ? (
+                                <>
+                                  <i className="fas fa-spinner fa-spin mr-1"></i>
+                                  Cancelling...
+                                </>
+                              ) : (
+                                <>
+                                  <i className="fas fa-times mr-1"></i>
+                                  Cancel
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -358,7 +583,7 @@
   };
 
   // Calendar View Component
-  const CalendarView = () => {
+  const CalendarView = ({ onNavigateToBooking }) => {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [bookedDateMap, setBookedDateMap] = useState({});
     const [loading, setLoading] = useState(true);
@@ -461,6 +686,11 @@
         setSelectedDate(date);
         setShowBookingModal(true);
         fetchBookingDetailsForDate(date);
+      } else {
+        // Redirect to booking page for empty slots
+        if (onNavigateToBooking) {
+          onNavigateToBooking();
+        }
       }
     };
 
@@ -499,7 +729,7 @@
           <div className="px-6 py-5 border-b border-white/10 flex items-center justify-between">
             <div>
               <h2 className="text-xl font-semibold text-white">Calendar View</h2>
-              <p className="text-gray-300 mt-1">Click on highlighted dates to view booking details</p>
+              <p className="text-gray-300 mt-1">Click on dates to view booking details or book available slots</p>
             </div>
             <div className="flex items-center space-x-2">
               <button onClick={goPrevMonth} type="button" className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition duration-200">
@@ -541,13 +771,13 @@
                     ) : (
                       <div
                         key={idx}
-                        className={`p-3 text-center border rounded-lg transform transition duration-200 tile-pop ${
+                        className={`p-3 text-center border rounded-lg transform transition duration-200 tile-pop cursor-pointer ${
                           cell.booked 
-                            ? 'bg-red-500/15 border-red-400/30 text-red-300 font-medium cursor-pointer pulse-ring' 
-                            : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10'
+                            ? 'bg-red-500/15 border-red-400/30 text-red-300 font-medium pulse-ring' 
+                            : 'bg-white/5 border-white/10 text-white/80 hover:bg-white/10 hover:border-blue-400/30 hover:text-blue-300'
                         }`}
-                        title={cell.booked ? `Click to view ${cell.bookedCount} booking(s)` : 'No bookings'}
-                        onClick={() => cell.booked && handleDateClick(cell.date)}
+                        title={cell.booked ? `Click to view ${cell.bookedCount} booking(s)` : 'Click to book this date'}
+                        onClick={() => handleDateClick(cell.date)}
                       >
                         {cell.day}
                         {cell.booked && (
@@ -568,7 +798,7 @@
                     </div>
                     <div className="flex items-center">
                       <div className="w-4 h-4 bg-white/10 border border-white/20 mr-2"></div>
-                      <span className="text-sm text-gray-300">Available</span>
+                      <span className="text-sm text-gray-300">Available (click to book)</span>
                     </div>
                   </div>
                 </div>
@@ -784,8 +1014,18 @@
     const [showProfileDropdown, setShowProfileDropdown] = useState(false);
     const [showProfileModal, setShowProfileModal] = useState(false);
     const [profileForm, setProfileForm] = useState({ name: '', department: '', avatar: '' });
+    const [showPasswordModal, setShowPasswordModal] = useState(false);
+    const [passwordForm, setPasswordForm] = useState({ 
+      currentPassword: '', 
+      newPassword: '', 
+      confirmPassword: '' 
+    });
+    const [passwordLoading, setPasswordLoading] = useState(false);
+    const [passwordMessage, setPasswordMessage] = useState('');
+    const [passwordError, setPasswordError] = useState('');
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [workshops, setWorkshops] = useState([]);
+    const [selectedHallForBooking, setSelectedHallForBooking] = useState(null);
     const [showWorkshopForm, setShowWorkshopForm] = useState(false);
     const [stats, setStats] = useState({ total: 0, upcoming: 0, ongoing: 0 });
 
@@ -854,6 +1094,11 @@
       setActiveSection(section);
     };
 
+    const handleNavigateToBooking = (hall) => {
+      setSelectedHallForBooking(hall);
+      setActiveSection('booking');
+    };
+
     const logout = () => {
       setShowProfileDropdown(false);
       setShowLogoutModal(true);
@@ -909,6 +1154,48 @@
         // best-effort, already saved locally
       }
       setShowProfileModal(false);
+    };
+
+    const changePassword = async () => {
+      if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+        setPasswordError('New passwords do not match');
+        return;
+      }
+
+      if (passwordForm.newPassword.length < 6) {
+        setPasswordError('New password must be at least 6 characters long');
+        return;
+      }
+
+      setPasswordLoading(true);
+      setPasswordError('');
+      setPasswordMessage('');
+
+      try {
+        const token = localStorage.getItem('token');
+        const response = await axios.put('http://localhost:5000/api/change-password', {
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword
+        }, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (response.data.success) {
+          setPasswordMessage('Password changed successfully!');
+          setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+          setTimeout(() => {
+            setShowPasswordModal(false);
+            setPasswordMessage('');
+          }, 2000);
+        } else {
+          setPasswordError(response.data.message || 'Failed to change password');
+        }
+      } catch (error) {
+        console.error('Error changing password:', error);
+        setPasswordError(error.response?.data?.message || 'Error changing password. Please try again.');
+      } finally {
+        setPasswordLoading(false);
+      }
     };
 
     const handleAvatarFile = (file) => {
@@ -994,11 +1281,22 @@
         <header className="sticky top-0 z-50">
           <div className="glass-panel max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16 rounded-b-xl">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center shadow-md">
-                <i className="fas fa-building text-white"></i>
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center shadow-md">
+                <img 
+                  src="/src/assets/reservaa-logo.svg" 
+                  alt="Reservaa Logo" 
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    e.target.nextSibling.style.display = 'flex';
+                  }}
+                />
+                <div className="w-full h-full bg-gradient-to-r from-blue-600 to-indigo-600 rounded-lg flex items-center justify-center hidden">
+                  <i className="fas fa-building text-white"></i>
+                </div>
               </div>
               <div>
-                <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Reserva</h1>
+                <h1 className="text-xl font-semibold text-gray-900 dark:text-white">Reservaa</h1>
                 <p className="text-xs text-gray-500 dark:text-gray-300">Smart Hall Booking</p>
               </div>
             </div>
@@ -1229,14 +1527,18 @@
           {/* Booking Section */}
           {activeSection === 'booking' && (
             <div className="glass-panel rounded-xl p-0">
-              <BookingForm userData={userData} onBookingSuccess={handleBookingSuccess} />
+              <BookingForm 
+                userData={userData} 
+                onBookingSuccess={handleBookingSuccess} 
+                selectedHall={selectedHallForBooking}
+              />
             </div>
           )}
 
           {/* Calendar Section */}
           {activeSection === 'calendar' && (
             <div className="glass-panel rounded-xl p-0">
-              <CalendarView />
+              <CalendarView onNavigateToBooking={() => setActiveSection('booking')} />
             </div>
           )}
 
@@ -1250,7 +1552,7 @@
           {/* Available Halls Section */}
           {activeSection === 'halls' && (
             <div className="glass-panel rounded-xl p-0">
-              <HallDetails />
+              <HallDetails onNavigateToBooking={handleNavigateToBooking} />
             </div>
           )}
 
@@ -1306,9 +1608,115 @@
                   <input value={profileForm.department} onChange={e => setProfileForm({ ...profileForm, department: e.target.value })} className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500" />
                 </div>
               </div>
+              <div className="mt-6 flex justify-between">
+                <button 
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    setShowPasswordModal(true);
+                  }} 
+                  className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition duration-200" 
+                  type="button"
+                >
+                  <i className="fas fa-key mr-2"></i>
+                  Change Password
+                </button>
+                <div className="flex space-x-3">
+                  <button onClick={() => setShowProfileModal(false)} className="px-4 py-2 border border-white/20 rounded-lg text-white hover:bg-white/10" type="button">Cancel</button>
+                  <button onClick={saveProfile} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" type="button">Save</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Change Password Modal */}
+      {showPasswordModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="glass-panel rounded-lg max-w-md w-full">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-xl font-semibold text-white">Change Password</h3>
+                <button onClick={() => setShowPasswordModal(false)} className="text-gray-300 hover:text-white" type="button">
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+              
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm text-gray-300 mb-1">Current Password</label>
+                  <input 
+                    type="password"
+                    value={passwordForm.currentPassword} 
+                    onChange={e => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })} 
+                    className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500" 
+                    placeholder="Enter current password"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm text-gray-300 mb-1">New Password</label>
+                  <input 
+                    type="password"
+                    value={passwordForm.newPassword} 
+                    onChange={e => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} 
+                    className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500" 
+                    placeholder="Enter new password"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm text-gray-300 mb-1">Confirm New Password</label>
+                  <input 
+                    type="password"
+                    value={passwordForm.confirmPassword} 
+                    onChange={e => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })} 
+                    className="w-full px-3 py-2 border border-white/10 bg-transparent text-gray-100 rounded-lg focus:ring-blue-500 focus:border-blue-500" 
+                    placeholder="Confirm new password"
+                  />
+                </div>
+                
+                {passwordMessage && (
+                  <div className="bg-green-500/15 border border-green-400/30 text-green-300 px-4 py-3 rounded-lg">
+                    {passwordMessage}
+                  </div>
+                )}
+                
+                {passwordError && (
+                  <div className="bg-red-500/15 border border-red-400/30 text-red-300 px-4 py-3 rounded-lg">
+                    {passwordError}
+                  </div>
+                )}
+              </div>
+              
               <div className="mt-6 flex justify-end space-x-3">
-                <button onClick={() => setShowProfileModal(false)} className="px-4 py-2 border border-white/20 rounded-lg text-white hover:bg-white/10" type="button">Cancel</button>
-                <button onClick={saveProfile} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700" type="button">Save</button>
+                <button 
+                  onClick={() => {
+                    setShowPasswordModal(false);
+                    setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                    setPasswordError('');
+                    setPasswordMessage('');
+                  }} 
+                  className="px-4 py-2 border border-white/20 rounded-lg text-white hover:bg-white/10" 
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={changePassword} 
+                  disabled={passwordLoading}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed" 
+                  type="button"
+                >
+                  {passwordLoading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Changing...
+                    </>
+                  ) : (
+                    'Change Password'
+                  )}
+                </button>
               </div>
             </div>
           </div>
